@@ -1,0 +1,28 @@
+# Ambiente local e controle de versão
+.git/
+.github/
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.ruff_cache/
+
+# Documentação e configs de lint
+*.md
+.editorconfig
+.gitattributes
+.sqlfluff
+pyproject.toml
+
+# Segredos, wallets, rede Oracle, dumps e logs
+.env
+.env.*
+*.wallet
+cwallet.sso
+ewallet.p12
+tnsnames.ora
+sqlnet.ora
+*.dmp
+*.log

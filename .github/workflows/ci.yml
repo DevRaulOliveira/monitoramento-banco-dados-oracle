@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+    branches: [main, master]
+
+jobs:
+  governance:
+    name: PR Title & Body Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate PR title convention
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [[ ! "$PR_TITLE" =~ ^(feat|chore):[[:space:]].+ ]]; then
+            echo "Erro: o título do PR deve seguir o padrão 'feat: ...' ou 'chore: ...'."
+            exit 1
+          fi
+
+      - name: Validate PR body is not empty/template-only
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          CLEAN_BODY=$(printf '%s' "$PR_BODY" | tr -d '[:space:]')
+          if [ -z "$CLEAN_BODY" ] || [ "${#CLEAN_BODY}" -lt 40 ]; then
+            echo "Erro: preencha o PULL_REQUEST_TEMPLATE.md antes de solicitar revisão."
+            exit 1
+          fi
+
+  lint:
+    name: Lint (Ruff, SQLFluff, YAML, Hadolint)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install lint dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyyaml
+
+      - name: Ruff check
+        run: ruff check .
+
+      - name: SQLFluff lint (Oracle)
+        run: sqlfluff lint sql/admin sql/telemetry
+
+      - name: Validate YAML files
+        run: |
+          python -c '
+          import pathlib, yaml
+          files = sorted(
+              list(pathlib.Path(".github").rglob("*.yml"))
+              + list(pathlib.Path(".github").rglob("*.yaml"))
+              + list(pathlib.Path("rules").rglob("*.yml"))
+              + list(pathlib.Path("rules").rglob("*.yaml"))
+          )
+          for p in files:
+              yaml.safe_load(p.read_text(encoding="utf-8"))
+          print(f"YAML OK ({len(files)} arquivos)")
+          '
+
+      - name: Hadolint Dockerfile
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: Dockerfile
